@@ -19,6 +19,9 @@ final class MenuBarModel: ObservableObject {
     @Published private(set) var hasAccess = AXIsProcessTrusted()
     @Published private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
 
+    /// Whether the last look matched what macOS says it is hiding. Right after launch it
+    /// often doesn't, and then an empty list only means "don't know yet".
+    private(set) var isSettled = false
     private var timer: Timer?
     private var lastVisibility: [Bool] = []
     /// Scans left to spend while the result disagrees with what macOS says it is hiding.
@@ -81,7 +84,9 @@ final class MenuBarModel: ObservableObject {
             }.value
             guard !Task.isCancelled, let self else { return }
             self.lastVisibility = Self.visibility(windows)
-            self.hidden = Self.hiddenApps(in: extras, windows: windows, bar: bar)
+            let hidden = Self.hiddenApps(in: extras, windows: windows, bar: bar)
+            self.isSettled = self.lastVisibility.filter { !$0 }.count == hidden.count
+            self.hidden = hidden
         }
     }
 

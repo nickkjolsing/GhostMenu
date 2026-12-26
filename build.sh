@@ -23,7 +23,9 @@ if len(base64.b64decode(sys.argv[1], validate=True)) != 32:
 PY
 
 mkdir -p build
-swiftc -parse-as-library -o build/make_icon scripts/make_icon.swift Sources/GhostMenu/Artwork.swift
+swiftc -parse-as-library -emit-library -static -emit-module -module-name MenuBarCore \
+    -emit-module-path build/MenuBarCore.swiftmodule -o build/libMenuBarCore.a Sources/MenuBarCore/*.swift
+swiftc -parse-as-library -I build -L build -lMenuBarCore -o build/make_icon scripts/make_icon.swift Sources/GhostMenu/Artwork.swift
 build/make_icon
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"

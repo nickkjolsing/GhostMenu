@@ -23,6 +23,8 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
     private var openAtMouseDown: String?
     private var lastClosed: (id: String, at: Date)?
     private var openedTimer: Timer?
+    private var news = HiddenNews(start: Date())
+    private var hopTimer: Timer?
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -38,6 +40,7 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
         if let button = statusItem.button {
             button.image = Artwork.statusIcon()
             button.imagePosition = .imageLeading
+            button.imageScaling = .scaleNone
             button.font = .monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
             button.target = self
             button.action = #selector(clicked)
@@ -45,7 +48,7 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
         }
         model.$hidden.combineLatest(model.$hasAccess)
             .receive(on: RunLoop.main)
-            .sink { [weak self] hidden, hasAccess in self?.update(count: hidden.count, hasAccess: hasAccess) }
+            .sink { [weak self] hidden, hasAccess in self?.update(hidden: hidden.map(\.id), hasAccess: hasAccess) }
             .store(in: &cancellables)
 
         hotKey.action = { [weak self] in self?.toggleStrip(selectFirst: true) }
@@ -66,7 +69,15 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
         return false
     }
 
-    private func update(count: Int, hasAccess: Bool) {
+    private func update(hidden: [String], hasAccess: Bool) {
+        let count = hidden.count
+        let isAsleep = count == 0 && hasAccess && model.isSettled
+        if isAsleep {
+            hopTimer?.invalidate()
+            hopTimer = nil
+        }
+        if hopTimer == nil { statusItem.button?.image = isAsleep ? Artwork.sleepingIcon(height: 18) : Artwork.statusIcon() }
+        if news.isNews(hidden, at: Date()) { hop() }
         statusItem.button?.title = count > 0 ? " \(count)" : ""
         let summary = !hasAccess ? "Needs Accessibility access"
             : count == 0 ? "Nothing is hidden" : "\(count) hidden \(count == 1 ? "app" : "apps")"
@@ -74,6 +85,26 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
         statusItem.button?.setAccessibilityLabel("GhostMenu, \(summary)")
         // Keep the strip still while something is attached to it.
         if panel != nil, opened == nil { render() }
+    }
+
+    private func hop() {
+        guard hopTimer == nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        let start = Date()
+        let timer = Timer(timeInterval: 1 / 60, repeats: true) { [weak self] timer in
+            MainActor.assumeIsolated {
+                guard let self, let button = self.statusItem.button else { return timer.invalidate() }
+                let elapsed = Date().timeIntervalSince(start)
+                if elapsed < Hop.duration {
+                    button.image = Artwork.statusIcon(Hop.pose(at: elapsed), height: max(18, button.bounds.height))
+                } else {
+                    timer.invalidate()
+                    self.hopTimer = nil
+                    button.image = Artwork.statusIcon()
+                }
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        hopTimer = timer
     }
 
     @objc private func clicked() {

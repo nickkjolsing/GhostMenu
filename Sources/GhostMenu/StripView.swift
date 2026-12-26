@@ -70,7 +70,8 @@ struct StripView: View {
                 Text("Allow Accessibility to see hidden apps").font(.system(size: 13)).padding(.leading, 8)
                 Button("Allow…", action: onAllowAccess).controlSize(.regular).padding(.leading, 8).padding(.trailing, 4)
             case .items(let items) where items.isEmpty:
-                Text("Nothing is hidden").font(.system(size: 13)).padding(.horizontal, 10)
+                Image(nsImage: Artwork.sleepingIcon(height: 24)).padding(.leading, 8).accessibilityHidden(true)
+                Text("Nothing is hidden").font(.system(size: 13)).padding(.leading, 4).padding(.trailing, 10)
             case .items(let items):
                 ForEach(items) { item in
                     button(item.id, label: item.name, width: Self.buttonWidth) {

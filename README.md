@@ -14,6 +14,7 @@
 
 When the menu bar runs out of room, macOS stops drawing the items nearest the notch without telling you. GhostMenu puts a count of them in the menu bar.
 
+- The ghost hops when another app gets hidden, and sleeps when nothing is.
 - Click the count to see the hidden apps in a second row. Click one to open it right under its icon.
 - Prefer the keyboard? Turn on the shortcut in Settings, press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>M</kbd> (or keys you choose) from anywhere, then use the arrow keys and Return.
 - Click the gear at the end of the row for Settings, updates, and Quit. Right-clicking the count works too.

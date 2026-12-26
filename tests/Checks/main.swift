@@ -71,5 +71,20 @@ check(allowed(8, command | shift) && allowed(96, 0), "two modifiers or a functio
 check(Shortcut(stored: Shortcut.standard.stored) == .standard, "a shortcut survives being saved")
 check(Shortcut(stored: "") == nil && Shortcut(stored: "8-256") == nil && Shortcut(stored: "x-1") == nil, "a bad saved shortcut is ignored")
 
+check(Hop.pose(at: 0) == Hop.Pose() && Hop.pose(at: Hop.duration) == Hop.Pose() && Hop.pose(at: 9) == Hop.Pose(), "a hop starts and ends at rest")
+let hop = stride(from: 0, through: Hop.duration, by: 1.0 / 60).map(Hop.pose)
+check(hop.allSatisfy { (0...1).contains($0.lift) && $0.width <= 1.12 }, "a hop stays within the icon")
+check(hop.contains { $0.lift > 0.95 }, "a hop leaves the ground")
+
+let launch = Date(timeIntervalSince1970: 0)
+func later(_ seconds: Double) -> Date { launch.addingTimeInterval(seconds) }
+var news = HiddenNews(start: launch)
+check(!news.isNews(["a"], at: later(1)) && !news.isNews(["a", "b"], at: later(4)), "launching isn't news")
+check(news.isNews(["a", "b", "c"], at: later(60)), "a newly hidden app is news")
+check(!news.isNews(["a", "b", "c", "d"], at: later(62)), "one more straight after isn't news again")
+check(!news.isNews(["a", "b"], at: later(100)) && !news.isNews(["a", "b", "c"], at: later(130)), "an app that flickers isn't news")
+check(!news.isNews(["a"], at: later(200)) && news.isNews(["a", "b"], at: later(5000)), "an app hidden again much later is news")
+check(!news.isNews([], at: later(9000)) && !news.isNews(["a"], at: later(9100)), "an app hidden for hours, then back briefly, isn't news")
+
 print(failures == 0 ? "All checks passed" : "\(failures) checks failed")
 exit(failures == 0 ? 0 : 1)
