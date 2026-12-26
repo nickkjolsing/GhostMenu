@@ -23,6 +23,8 @@ When the menu bar runs out of room, macOS stops drawing the items nearest the no
 
 **Requirements** · Apple silicon and macOS 14 or later.
 
+Tested on macOS 26. macOS 27 draws the menu bar differently and is untested, so GhostMenu may miscount hidden apps there.
+
 Download the ZIP from [Releases](https://github.com/nickkjolsing/GhostMenu/releases/latest), unzip it, and move **GhostMenu.app** to `/Applications`.
 
 The downloads are self-signed. Gatekeeper may block them because they lack Apple notarization.
