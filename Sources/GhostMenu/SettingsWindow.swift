@@ -1,4 +1,5 @@
 import AppKit
+import MenuBarCore
 import SwiftUI
 
 enum AppInformation {
@@ -24,9 +25,12 @@ struct SettingsView<UpdateControl: View>: View {
     var version = AppInformation.version
     @Binding var launchAtLogin: Bool
     @Binding var shortcutEnabled: Bool
+    @Binding var shortcut: Shortcut
+    var isRecordingChanged: (Bool) -> Void = { _ in }
     var needsAccess = false
     var openAccessibilitySettings: () -> Void = {}
     var updateControl: UpdateControl
+    @State private var shortcutProblem: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -39,8 +43,15 @@ struct SettingsView<UpdateControl: View>: View {
                 SettingsToggleRow(symbol: "power", title: "Open at Login", isOn: $launchAtLogin)
                 SettingsDivider(inset: SettingsRow<EmptyView>.textInset)
                 SettingsToggleRow(symbol: "keyboard", title: "Keyboard Shortcut",
-                                  detail: "Press \(HotKey.label) to show hidden apps from anywhere.",
+                                  detail: "Show hidden apps from anywhere, then use the arrow keys and Return.",
                                   isOn: $shortcutEnabled)
+                if shortcutEnabled {
+                    SettingsDivider(inset: SettingsRow<EmptyView>.textInset)
+                    SettingsRow(title: "Shortcut", detail: shortcutProblem ?? "Click to change it.") {
+                        ShortcutRecorder(shortcut: $shortcut, isRecordingChanged: isRecordingChanged, problem: $shortcutProblem)
+                    }
+                    .padding(.leading, SettingsRow<EmptyView>.textInset - 12)
+                }
             }
         }
         .padding(.horizontal, 22).padding(.top, 6).padding(.bottom, 22)
@@ -51,12 +62,7 @@ struct SettingsView<UpdateControl: View>: View {
 
     private var hero: some View {
         VStack(spacing: 0) {
-            Image(nsImage: NSImage(size: NSSize(width: 80, height: 80), flipped: false) {
-                Artwork.drawAppIcon(side: $0.width)
-                return true
-            })
-            .padding(.bottom, 4)
-            .accessibilityHidden(true)
+            AppIcon(side: 80).padding(.bottom, 4)
             Text(AppInformation.name).font(.system(size: 20, weight: .semibold, design: .rounded))
             HStack(spacing: 7) {
                 Text(version.map { "Version \($0)" } ?? "Development build")
@@ -75,6 +81,18 @@ struct SettingsView<UpdateControl: View>: View {
             updateControl.padding(.top, 16)
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+struct AppIcon: View {
+    var side: CGFloat
+
+    var body: some View {
+        Image(nsImage: NSImage(size: NSSize(width: side, height: side), flipped: false) {
+            Artwork.drawAppIcon(side: $0.width)
+            return true
+        })
+        .accessibilityHidden(true)
     }
 }
 
@@ -290,20 +308,24 @@ struct InfoUpdateButtonStyle: ButtonStyle {
 // MARK: - Window
 
 @MainActor
-final class SettingsWindowController {
-    static let shared = SettingsWindowController()
+final class AppWindowController {
+    static let settings = AppWindowController(title: "\(AppInformation.name) Settings")
+    static let welcome = AppWindowController(title: "Welcome to \(AppInformation.name)")
+    private let title: String
     private var window: NSWindow?
 
-    private init() {}
+    private init(title: String) { self.title = title }
+
+    func close() { window?.close() }
 
     func show(content: @autoclosure () -> some View) {
         if window == nil {
             let hosting = NSHostingController(rootView: content())
             // The window follows the content's height as rows appear and disappear.
             hosting.sizingOptions = [.preferredContentSize]
-            let window = SettingsWindow(contentViewController: hosting)
+            let window = AppWindow(contentViewController: hosting)
             window.styleMask = [.titled, .closable]
-            window.title = "\(AppInformation.name) Settings"
+            window.title = title
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
             window.isMovableByWindowBackground = true
@@ -316,6 +338,6 @@ final class SettingsWindowController {
     }
 }
 
-private final class SettingsWindow: NSWindow {
+private final class AppWindow: NSWindow {
     override func cancelOperation(_ sender: Any?) { close() }
 }

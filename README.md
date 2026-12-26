@@ -15,7 +15,7 @@
 When the menu bar runs out of room, macOS stops drawing the items nearest the notch without telling you. GhostMenu puts a count of them in the menu bar.
 
 - Click the count to see the hidden apps in a second row. Click one to open it right under its icon.
-- Prefer the keyboard? Turn on the shortcut in Settings, press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>M</kbd> from anywhere, then use the arrow keys and Return.
+- Prefer the keyboard? Turn on the shortcut in Settings, press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>M</kbd> (or keys you choose) from anywhere, then use the arrow keys and Return.
 - Click the gear at the end of the row for Settings, updates, and Quit. Right-clicking the count works too.
 
 ## Install
@@ -26,7 +26,7 @@ Download the ZIP from [Releases](https://github.com/nickkjolsing/GhostMenu/relea
 
 The downloads are self-signed. Gatekeeper may block them because they lack Apple notarization.
 
-On first launch, choose **Allow…** and turn on GhostMenu in **System Settings → Privacy & Security → Accessibility**. macOS requires this to read which app owns each menu bar item and to open its menu. GhostMenu doesn't record your screen or keystrokes, and it only goes online when you check for updates.
+The welcome window asks for one permission: choose **Allow…** and turn on GhostMenu in **System Settings → Privacy & Security → Accessibility**. macOS requires this to read which app owns each menu bar item and to open its menu. GhostMenu doesn't record your screen or keystrokes, and it only goes online when you check for updates.
 
 <details>
 <summary>Build from source</summary>

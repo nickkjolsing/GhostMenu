@@ -6,7 +6,7 @@ import SwiftUI
 /// Owns the count in the menu bar and the strip beneath it.
 @MainActor
 final class StatusItemController: NSObject, NSApplicationDelegate {
-    private static let shortcutKey = "ShortcutEnabled"
+    private static let welcomedKey = "Welcomed"
     private static let itemName = "GhostMenu"
 
     private let model = MenuBarModel()
@@ -28,7 +28,6 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         ProcessInfo.processInfo.disableAutomaticTermination("Menu bar app stays running")
         let defaults = UserDefaults.standard
-        defaults.register(defaults: [Self.shortcutKey: false])
         // Start near the clock: items furthest left are the first to disappear, and this
         // one must not. Command-dragging it elsewhere is remembered as usual.
         let positionKey = "NSStatusItem Preferred Position \(Self.itemName)"
@@ -50,11 +49,13 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
             .store(in: &cancellables)
 
         hotKey.action = { [weak self] in self?.toggleStrip(selectFirst: true) }
-        hotKey.isEnabled = defaults.bool(forKey: Self.shortcutKey)
+        hotKey.shortcut = ShortcutSetting.current
         updater.willCheckForUpdates = { [weak self] in self?.closeStrip() }
         updater.start()
         model.start()
-        if !model.hasAccess {
+        if !defaults.bool(forKey: Self.welcomedKey) {
+            showWelcome()
+        } else if !model.hasAccess {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.showStrip() }
         }
     }
@@ -105,11 +106,20 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
     @objc private func checkForUpdates() { updater.checkForUpdates() }
 
     @objc private func showSettings() {
-        SettingsWindowController.shared.show(
+        AppWindowController.settings.show(
             content: LiveSettingsView(model: model, updater: updater, shortcutChanged: { [weak self] in
-                self?.hotKey.isEnabled = $0
+                self?.hotKey.shortcut = $0
             })
         )
+    }
+
+    private func showWelcome() {
+        AppWindowController.welcome.show(content: LiveWelcomeView(model: model) { [weak self] in
+            UserDefaults.standard.set(true, forKey: Self.welcomedKey)
+            AppWindowController.welcome.close()
+            // Shows where the ghost lives, once the click that closed the window is over.
+            DispatchQueue.main.async { self?.showStrip() }
+        })
     }
 
     // MARK: - Strip
@@ -345,19 +355,51 @@ private final class StripPanel: NSPanel {
     }
 }
 
+/// The keyboard shortcut as saved. It is off until someone turns it on.
+enum ShortcutSetting {
+    static let enabledKey = "ShortcutEnabled", keysKey = "Shortcut"
+
+    /// What to listen for right now, or `nil` when it's off.
+    static var current: Shortcut? {
+        guard UserDefaults.standard.bool(forKey: enabledKey) else { return nil }
+        return UserDefaults.standard.string(forKey: keysKey).flatMap(Shortcut.init(stored:)) ?? .standard
+    }
+}
+
 private struct LiveSettingsView: View {
     @ObservedObject var model: MenuBarModel
     @ObservedObject var updater: AppUpdater
-    var shortcutChanged: (Bool) -> Void
-    @AppStorage("ShortcutEnabled") private var shortcutEnabled = false
+    var shortcutChanged: (Shortcut?) -> Void
+    @AppStorage(ShortcutSetting.enabledKey) private var shortcutEnabled = false
+    @AppStorage(ShortcutSetting.keysKey) private var shortcutKeys = Shortcut.standard.stored
 
     var body: some View {
         SettingsView(
             launchAtLogin: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }),
-            shortcutEnabled: Binding(get: { shortcutEnabled }, set: { shortcutEnabled = $0; shortcutChanged($0) }),
+            shortcutEnabled: Binding(get: { shortcutEnabled }, set: { shortcutEnabled = $0; shortcutChanged(ShortcutSetting.current) }),
+            shortcut: Binding(get: { Shortcut(stored: shortcutKeys) ?? .standard },
+                              set: { shortcutKeys = $0.stored; shortcutChanged(ShortcutSetting.current) }),
+            isRecordingChanged: { shortcutChanged($0 ? nil : ShortcutSetting.current) },
             needsAccess: !model.hasAccess,
             openAccessibilitySettings: model.openAccessibilitySettings,
             updateControl: InfoUpdateButton(isEnabled: updater.canCheckForUpdates, action: updater.checkForUpdates)
         )
+    }
+}
+
+private struct LiveWelcomeView: View {
+    @ObservedObject var model: MenuBarModel
+    var done: () -> Void
+    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        WelcomeView(
+            hasAccess: model.hasAccess,
+            launchAtLogin: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }),
+            openAccessibilitySettings: model.openAccessibilitySettings,
+            done: done
+        )
+        // Notices the permission soon after it's granted in System Settings.
+        .onReceive(timer) { _ in if !model.hasAccess { model.check() } }
     }
 }

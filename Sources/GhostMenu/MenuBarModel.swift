@@ -54,7 +54,8 @@ final class MenuBarModel: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.check() }
     }
 
-    private func check() {
+    /// Looks for changes now instead of at the next regular check.
+    func check() {
         let visibility = Self.visibility(MenuBarScanner.windows())
         if visibility != lastVisibility || AXIsProcessTrusted() != hasAccess {
             retries = 5
