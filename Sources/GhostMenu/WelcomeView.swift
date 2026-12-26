@@ -12,7 +12,7 @@ struct WelcomeView: View {
         VStack(spacing: 0) {
             AppIcon(side: 96).padding(.bottom, 8)
             Text("Welcome to \(AppInformation.name)").font(.system(size: 22, weight: .semibold, design: .rounded))
-            Text("When your menu bar is full, macOS hides apps behind the notch. The ghost counts them, and a click brings them back.")
+            Text("Click the ghost to see apps your notch is hiding.")
                 .font(.system(size: 13))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
