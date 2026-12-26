@@ -151,7 +151,6 @@ struct SettingsRow<Accessory: View>: View {
             accessory()
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -171,6 +170,7 @@ struct SettingsToggleRow: View {
                 .labelsHidden()
                 .toggleStyle(InkSwitchStyle())
         }
+        .accessibilityElement(children: .combine)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: isOn)
     }
 }
