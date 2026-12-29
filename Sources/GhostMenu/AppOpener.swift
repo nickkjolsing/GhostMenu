@@ -25,11 +25,14 @@ enum AppOpener {
         /// The strip's bottom edge.
         var top: CGFloat
         var bar: CGRect
+        /// Every display's menu bar. Apps open beside their item on the display in use.
+        var allBars: [CGRect]
         var screenBottom: CGFloat
     }
 
     static func open(_ app: HiddenApp, at target: Target) async -> Opened? {
         let item = MenuBarScanner.frame(of: app.element)
+        let itemBar = target.allBars.first { $0.contains(CGPoint(x: item.midX, y: item.midY)) } ?? target.bar
         let existing = Set(MenuBarScanner.appWindows(app.pid).map(\.id))
         // The app may not answer until what it opened has closed, so don't wait for it.
         press(app)
@@ -38,7 +41,7 @@ enum AppOpener {
         var sawOrdinaryWindow = false
         while Date() < deadline {
             let added = MenuBarScanner.appWindows(app.pid).filter { !existing.contains($0.id) }
-            let new = added.first { Placement.isAttached($0.frame, to: item, barFrame: target.bar) }
+            let new = added.first { Placement.isAttached($0.frame, to: item, barFrame: itemBar) }
             if new == nil, !sawOrdinaryWindow, added.contains(where: { $0.frame.width > 200 && $0.frame.height > 200 }) {
                 // Probably a regular window. Allow a moment in case it is still being positioned.
                 sawOrdinaryWindow = true

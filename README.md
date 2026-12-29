@@ -15,7 +15,6 @@ Too many menu bar apps and macOS just hides them behind the notch. No warning, t
 - Click the ghost → hidden apps show up in a second row
 - Click an app → opens right under its icon, click again to close it
 - Ghost hops when another app gets hidden, sleeps when nothing is
-- Keyboard shortcut if you want one (off by default)
 
 <br>
 

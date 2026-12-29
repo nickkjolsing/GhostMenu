@@ -1,5 +1,4 @@
 import AppKit
-import MenuBarCore
 import SwiftUI
 
 enum AppInformation {
@@ -24,13 +23,9 @@ extension Color {
 struct SettingsView<UpdateControl: View>: View {
     var version = AppInformation.version
     @Binding var launchAtLogin: Bool
-    @Binding var shortcutEnabled: Bool
-    @Binding var shortcut: Shortcut
-    var isRecordingChanged: (Bool) -> Void = { _ in }
     var needsAccess = false
     var openAccessibilitySettings: () -> Void = {}
     var updateControl: UpdateControl
-    @State private var shortcutProblem: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -41,17 +36,6 @@ struct SettingsView<UpdateControl: View>: View {
                     SettingsDivider(inset: 0)
                 }
                 SettingsToggleRow(symbol: "power", title: "Open at Login", isOn: $launchAtLogin)
-                SettingsDivider(inset: SettingsRow<EmptyView>.textInset)
-                SettingsToggleRow(symbol: "keyboard", title: "Keyboard Shortcut",
-                                  detail: "Show hidden apps from anywhere, then use the arrow keys and Return.",
-                                  isOn: $shortcutEnabled)
-                if shortcutEnabled {
-                    SettingsDivider(inset: SettingsRow<EmptyView>.textInset)
-                    SettingsRow(title: "Shortcut", detail: shortcutProblem ?? "Click to change it.") {
-                        ShortcutRecorder(shortcut: $shortcut, isRecordingChanged: isRecordingChanged, problem: $shortcutProblem)
-                    }
-                    .padding(.leading, SettingsRow<EmptyView>.textInset - 12)
-                }
             }
         }
         .padding(.horizontal, 22).padding(.top, 6).padding(.bottom, 22)
