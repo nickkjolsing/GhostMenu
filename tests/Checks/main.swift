@@ -34,6 +34,34 @@ check(!hidden(item(1100, 30), []), "without windows, clear of the notch counts a
 check(!hidden(item(900, 30), [], notch: nil), "a display without a notch hides nothing by geometry")
 check(windows.filter { HiddenItems.isItem($0.frame, barFrame: bar) }.count == 4, "panels and placeholders are not items")
 
+// Measured with two external displays above the MacBook, one of them in use. The same items are
+// on both, but macOS moved the two it hid on the MacBook past one it kept.
+let external = CGRect(x: 1008, y: -1080, width: 1920, height: 30)
+func row(_ start: CGFloat, _ widths: [CGFloat], y: CGFloat, height: CGFloat, hidden: Int) -> [BarWindow] {
+    var x = start
+    return widths.enumerated().map { index, width in
+        defer { x += width }
+        return BarWindow(frame: CGRect(x: x, y: y, width: width, height: height), isOnScreen: index >= hidden)
+    }
+}
+let docked = row(948, [32, 38, 47, 64, 54, 32, 38, 38], y: 0, height: 39, hidden: 3)
+    + row(2074, [32, 64, 38, 47, 54, 32, 38, 38], y: -1080, height: 30, hidden: 0)
+func hiddenWhenDocked(_ windows: [BarWindow]) -> [Bool] {
+    windows.filter { HiddenItems.isItem($0.frame, barFrame: external) }.map {
+        // Accessibility frames are 7 points narrower on each side.
+        HiddenItems.isHidden($0.frame.insetBy(dx: 7, dy: 3), windows: windows, barFrame: bar, notch: notch, otherBars: [external])
+    }
+}
+check(hiddenWhenDocked(docked) == [true, false, true, true, false, false, false, false], "items hidden by the notch are found from another display")
+check(docked.filter { HiddenItems.isItem($0.frame, barFrame: bar) }.allSatisfy {
+    !HiddenItems.isHidden($0.frame.insetBy(dx: 7, dy: 7), windows: docked, barFrame: external, notch: nil, otherBars: [bar])
+}, "a display with room for everything hides nothing, even what the notch does")
+var resized = docked
+resized[4].frame.size.width += 9
+check(hiddenWhenDocked(resized) == hiddenWhenDocked(docked), "an item that changes width between displays still matches")
+check(hiddenWhenDocked(docked.filter { $0.frame.minY < 0 }).allSatisfy { !$0 }, "nothing is hidden when the MacBook's menu bar has no items")
+check(!HiddenItems.isItem(item(1650, 152), barFrame: CGRect(x: 1800, y: 0, width: 1920, height: 30)), "the clock doesn't count on the display beside it")
+
 check(HiddenItems.name(app: "Notes", label: "Notes menu", hasSiblings: false) == "Notes", "a single item uses its app's name")
 check(HiddenItems.name(app: "Stats", label: "RAM: Mini", hasSiblings: true) == "Stats · RAM: Mini", "several items from one app are told apart")
 check(HiddenItems.name(app: "Stats", label: nil, hasSiblings: true) == "Stats", "an unlabeled item falls back to its app")
@@ -85,6 +113,9 @@ check(!news.isNews(["a", "b", "c", "d"], at: later(62)), "one more straight afte
 check(!news.isNews(["a", "b"], at: later(100)) && !news.isNews(["a", "b", "c"], at: later(130)), "an app that flickers isn't news")
 check(!news.isNews(["a"], at: later(200)) && news.isNews(["a", "b"], at: later(5000)), "an app hidden again much later is news")
 check(!news.isNews([], at: later(9000)) && !news.isNews(["a"], at: later(9100)), "an app hidden for hours, then back briefly, isn't news")
+var away = HiddenNews(start: launch)
+_ = away.isNews(["a"], at: later(20))
+check(!away.isNews(["a"], at: later(9000)), "an app that stayed hidden isn't news on returning to its display")
 
 print(failures == 0 ? "All checks passed" : "\(failures) checks failed")
 exit(failures == 0 ? 0 : 1)

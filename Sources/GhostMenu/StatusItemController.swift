@@ -23,7 +23,8 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
     private var openAtMouseDown: String?
     private var lastClosed: (id: String, at: Date)?
     private var openedTimer: Timer?
-    private var news = HiddenNews(start: Date())
+    /// Kept for each display, so moving between them isn't news.
+    private var news: [CGDirectDisplayID: HiddenNews] = [:]
     private var hopTimer: Timer?
     private var cancellables = Set<AnyCancellable>()
 
@@ -48,7 +49,7 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
         }
         model.$hidden.combineLatest(model.$hasAccess)
             .receive(on: RunLoop.main)
-            .sink { [weak self] hidden, hasAccess in self?.update(hidden: hidden.map(\.id), hasAccess: hasAccess) }
+            .sink { [weak self] _ in self?.update() }
             .store(in: &cancellables)
 
         hotKey.action = { [weak self] in self?.toggleStrip(selectFirst: true) }
@@ -69,7 +70,8 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
         return false
     }
 
-    private func update(hidden: [String], hasAccess: Bool) {
+    private func update() {
+        let hidden = model.hidden.map(\.id), hasAccess = model.hasAccess
         let count = hidden.count
         let isAsleep = count == 0 && hasAccess && model.isSettled
         if isAsleep {
@@ -77,7 +79,7 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
             hopTimer = nil
         }
         if hopTimer == nil { statusItem.button?.image = isAsleep ? Artwork.sleepingIcon(height: 18) : Artwork.statusIcon() }
-        if news.isNews(hidden, at: Date()) { hop() }
+        if let display = model.displayID, news[display, default: HiddenNews(start: Date())].isNews(hidden, at: Date()) { hop() }
         statusItem.button?.title = count > 0 ? " \(count)" : ""
         let summary = !hasAccess ? "Needs Accessibility access"
             : count == 0 ? "Nothing is hidden" : "\(count) hidden \(count == 1 ? "app" : "apps")"
@@ -113,7 +115,7 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
             closeStrip()
             showMenu()
         } else {
-            toggleStrip(selectFirst: false)
+            toggleStrip(selectFirst: false, on: NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) })
         }
     }
 
@@ -155,12 +157,18 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
 
     // MARK: - Strip
 
-    private func toggleStrip(selectFirst: Bool) {
-        panel == nil ? showStrip(selectFirst: selectFirst) : closeStrip()
+    private func toggleStrip(selectFirst: Bool, on screen: NSScreen? = nil) {
+        let isElsewhere = screen != nil && screen?.displayID != model.stripDisplay
+        let wasOpen = panel != nil
+        closeStrip()
+        // Clicking the ghost on another display brings the strip there.
+        if !wasOpen || isElsewhere { showStrip(selectFirst: selectFirst, on: screen) }
     }
 
-    private func showStrip(selectFirst: Bool = false) {
+    /// - Parameter screen: where the ghost was clicked, or `nil` for the display in use.
+    private func showStrip(selectFirst: Bool = false, on screen: NSScreen? = nil) {
         guard panel == nil else { return }
+        model.stripDisplay = (screen ?? NSScreen.main)?.displayID
         selection = selectFirst ? model.hidden.first?.id : nil
         let panel = StripPanel()
         panel.onKey = { [weak self] in self?.handleKey($0) ?? false }
@@ -185,6 +193,7 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
         opened = nil
         panel?.orderOut(nil)
         panel = nil
+        model.stripDisplay = nil
         statusItem.button?.highlight(false)
         if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
         clickMonitor = nil
@@ -207,10 +216,10 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
     }
 
     private func place(_ panel: StripPanel) {
-        guard let primary = NSScreen.screens.first, let bar = MenuBarModel.menuBar() else { return }
+        guard let primary = NSScreen.screens.first, let bar = model.screen.flatMap(MenuBarModel.menuBar(on:)) else { return }
         let size = panel.host.fittingSize
         // Under the count when it can be seen, otherwise beside the notch.
-        let button = statusItem.button?.window?.frame
+        let button = ghostFrame(in: bar.frame, primary: primary)
         let canSeeButton = button.map { $0.midX > (bar.notch?.maxX ?? bar.frame.minX) && $0.midX < bar.frame.maxX } ?? false
         let anchor = canSeeButton ? button!.midX : (bar.notch?.maxX ?? bar.frame.maxX)
         let margin = StripView.sideMargin
@@ -218,6 +227,16 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
                                    screen: bar.frame.minX...bar.frame.maxX) - margin
         let top = primary.frame.maxY - bar.frame.maxY - 5
         panel.setFrame(NSRect(x: x, y: top - size.height, width: size.width, height: size.height), display: true)
+    }
+
+    /// Where the ghost is in one display's menu bar. The button only knows about the display
+    /// in use, but macOS gives the app a window for the copy on each of the others too.
+    private func ghostFrame(in bar: CGRect, primary: NSScreen) -> NSRect? {
+        NSApp.windows.first { window in
+            let frame = window.frame
+            return window.level == .statusBar && !(window is StripPanel) && HiddenItems.isItem(
+                CGRect(x: frame.minX, y: primary.frame.maxY - frame.maxY, width: frame.width, height: frame.height), barFrame: bar)
+        }?.frame
     }
 
     private func select(_ id: String?) {
@@ -232,7 +251,7 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
         openAtMouseDown = nil
         if wasOpen == id { return closeOpened(id) }
         if id == StripView.menuID { return openMenu() }
-        guard let panel, let bar = MenuBarModel.menuBar(), let primary = NSScreen.screens.first,
+        guard let panel, let bar = model.screen.flatMap(MenuBarModel.menuBar(on:)), let primary = NSScreen.screens.first,
               let index = model.hidden.firstIndex(where: { $0.id == id }) else { return }
         let app = model.hidden[index]
         beginOpening(id)
@@ -242,6 +261,7 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
             midX: stripX + StripView.buttonMidX(index),
             top: primary.frame.maxY - panel.frame.maxY + StripView.height,
             bar: bar.frame,
+            allBars: NSScreen.screens.compactMap { MenuBarModel.menuBar(on: $0)?.frame },
             screenBottom: primary.frame.maxY - (panel.screen ?? primary).visibleFrame.minY
         )
         Task {

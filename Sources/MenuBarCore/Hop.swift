@@ -46,7 +46,7 @@ public struct HiddenNews: Sendable {
 
     /// Call with everything hidden right now, whenever that changes.
     public mutating func isNews(_ ids: [String], at now: Date) -> Bool {
-        let hasNew = ids.contains { now.timeIntervalSince(lastHidden[$0] ?? .distantPast) > Self.forgotten }
+        let hasNew = ids.contains { !current.contains($0) && now.timeIntervalSince(lastHidden[$0] ?? .distantPast) > Self.forgotten }
         // Refreshed for apps that were hidden until now, so the wait starts when one comes back.
         for id in current.union(ids) { lastHidden[id] = now }
         current = Set(ids)
