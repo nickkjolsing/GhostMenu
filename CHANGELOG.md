@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.1.0](https://github.com/nickkjolsing/GhostMenu/compare/v1.0.0...v1.1.0) (2026-12-29)
+
+
+### Features
+
+* remove the keyboard shortcut ([9304dad](https://github.com/nickkjolsing/GhostMenu/commit/9304dadd231e4ca511c82d4d127e9a61df384f19))
+
+
+### Bug Fixes
+
+* let Command-W close the settings window ([6d1861e](https://github.com/nickkjolsing/GhostMenu/commit/6d1861e33be9ba299a08e4c684c4e5c2a19f1abc))
+* show what's hidden on the screen you're using ([31363b4](https://github.com/nickkjolsing/GhostMenu/commit/31363b49473d661e306f6e24d3b132b6fbaf8e7d))
+
 ## 1.0.0 (2026-12-26)
 
 
