@@ -29,6 +29,7 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         ProcessInfo.processInfo.disableAutomaticTermination("Menu bar app stays running")
+        NSApp.mainMenu = Self.makeMainMenu()
         let defaults = UserDefaults.standard
         // Start near the clock: items furthest left are the first to disappear, and this
         // one must not. Command-dragging it elsewhere is remembered as usual.
@@ -59,6 +60,15 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
         } else if !model.hasAccess {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.showStrip() }
         }
+    }
+
+    /// Never seen, as the app has no menu bar of its own, but it's what makes ⌘W close a window.
+    private static func makeMainMenu() -> NSMenu {
+        let file = NSMenu(title: "File")
+        file.addItem(withTitle: "Close", action: #selector(NSWindow.performClose), keyEquivalent: "w")
+        let menu = NSMenu()
+        menu.addItem(withTitle: "File", action: nil, keyEquivalent: "").submenu = file
+        return menu
     }
 
     /// Opening the app again is a way in even when its own icon is hidden.
