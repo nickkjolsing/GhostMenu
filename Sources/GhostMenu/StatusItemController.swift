@@ -11,7 +11,6 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
 
     private let model = MenuBarModel()
     private let updater = AppUpdater()
-    private let hotKey = HotKey()
     private var statusItem: NSStatusItem!
     private var panel: StripPanel?
     private var clickMonitor: Any?
@@ -52,8 +51,6 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
             .sink { [weak self] _ in self?.update() }
             .store(in: &cancellables)
 
-        hotKey.action = { [weak self] in self?.toggleStrip(selectFirst: true) }
-        hotKey.shortcut = ShortcutSetting.current
         updater.willCheckForUpdates = { [weak self] in self?.closeStrip() }
         updater.start()
         model.start()
@@ -115,7 +112,7 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
             closeStrip()
             showMenu()
         } else {
-            toggleStrip(selectFirst: false, on: NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) })
+            toggleStrip(on: NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) })
         }
     }
 
@@ -140,9 +137,7 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
 
     @objc private func showSettings() {
         AppWindowController.settings.show(
-            content: LiveSettingsView(model: model, updater: updater, shortcutChanged: { [weak self] in
-                self?.hotKey.shortcut = $0
-            })
+            content: LiveSettingsView(model: model, updater: updater)
         )
     }
 
@@ -157,19 +152,19 @@ final class StatusItemController: NSObject, NSApplicationDelegate {
 
     // MARK: - Strip
 
-    private func toggleStrip(selectFirst: Bool, on screen: NSScreen? = nil) {
+    private func toggleStrip(on screen: NSScreen?) {
         let isElsewhere = screen != nil && screen?.displayID != model.stripDisplay
         let wasOpen = panel != nil
         closeStrip()
         // Clicking the ghost on another display brings the strip there.
-        if !wasOpen || isElsewhere { showStrip(selectFirst: selectFirst, on: screen) }
+        if !wasOpen || isElsewhere { showStrip(on: screen) }
     }
 
     /// - Parameter screen: where the ghost was clicked, or `nil` for the display in use.
-    private func showStrip(selectFirst: Bool = false, on screen: NSScreen? = nil) {
+    private func showStrip(on screen: NSScreen? = nil) {
         guard panel == nil else { return }
         model.stripDisplay = (screen ?? NSScreen.main)?.displayID
-        selection = selectFirst ? model.hidden.first?.id : nil
+        selection = nil
         let panel = StripPanel()
         panel.onKey = { [weak self] in self?.handleKey($0) ?? false }
         panel.onMouseDown = { [weak self] in
@@ -406,31 +401,13 @@ private final class StripPanel: NSPanel {
     }
 }
 
-/// The keyboard shortcut as saved. It is off until someone turns it on.
-enum ShortcutSetting {
-    static let enabledKey = "ShortcutEnabled", keysKey = "Shortcut"
-
-    /// What to listen for right now, or `nil` when it's off.
-    static var current: Shortcut? {
-        guard UserDefaults.standard.bool(forKey: enabledKey) else { return nil }
-        return UserDefaults.standard.string(forKey: keysKey).flatMap(Shortcut.init(stored:)) ?? .standard
-    }
-}
-
 private struct LiveSettingsView: View {
     @ObservedObject var model: MenuBarModel
     @ObservedObject var updater: AppUpdater
-    var shortcutChanged: (Shortcut?) -> Void
-    @AppStorage(ShortcutSetting.enabledKey) private var shortcutEnabled = false
-    @AppStorage(ShortcutSetting.keysKey) private var shortcutKeys = Shortcut.standard.stored
 
     var body: some View {
         SettingsView(
             launchAtLogin: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }),
-            shortcutEnabled: Binding(get: { shortcutEnabled }, set: { shortcutEnabled = $0; shortcutChanged(ShortcutSetting.current) }),
-            shortcut: Binding(get: { Shortcut(stored: shortcutKeys) ?? .standard },
-                              set: { shortcutKeys = $0.stored; shortcutChanged(ShortcutSetting.current) }),
-            isRecordingChanged: { shortcutChanged($0 ? nil : ShortcutSetting.current) },
             needsAccess: !model.hasAccess,
             openAccessibilitySettings: model.openAccessibilitySettings,
             updateControl: InfoUpdateButton(isEnabled: updater.canCheckForUpdates, action: updater.checkForUpdates)

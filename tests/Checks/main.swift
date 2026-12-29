@@ -89,16 +89,6 @@ check(origin(panel, midX: 1790) == CGPoint(x: 1512, y: 87), "a panel stays on sc
 check(origin(panel, midX: 1400, popover: true) == CGPoint(x: 1260, y: 82), "a popover's arrow meets the strip")
 check(origin(CGRect(x: 0, y: 42, width: 280, height: 1100), midX: 1400) == CGPoint(x: 1260, y: 42), "a panel too tall for below the strip takes its place")
 
-let command = Shortcut.command, shift = Shortcut.shift, option = Shortcut.option, control = Shortcut.control
-func allowed(_ key: UInt32, _ modifiers: UInt32) -> Bool { Shortcut(keyCode: key, modifiers: modifiers).isAllowed }
-check(Shortcut.standard.isAllowed && Shortcut.standard.symbols == "⌃⌥", "the standard shortcut is Control-Option")
-check(Shortcut(keyCode: 1, modifiers: command | shift | option | control).symbols == "⌃⌥⇧⌘", "modifiers are in macOS order")
-check(!allowed(8, command), "Command-C can't be taken over")
-check(!allowed(8, 0) && !allowed(8, option | shift), "typing can't be taken over")
-check(allowed(8, command | shift) && allowed(96, 0), "two modifiers or a function key are enough")
-check(Shortcut(stored: Shortcut.standard.stored) == .standard, "a shortcut survives being saved")
-check(Shortcut(stored: "") == nil && Shortcut(stored: "8-256") == nil && Shortcut(stored: "x-1") == nil, "a bad saved shortcut is ignored")
-
 check(Hop.pose(at: 0) == Hop.Pose() && Hop.pose(at: Hop.duration) == Hop.Pose() && Hop.pose(at: 9) == Hop.Pose(), "a hop starts and ends at rest")
 let hop = stride(from: 0, through: Hop.duration, by: 1.0 / 60).map(Hop.pose)
 check(hop.allSatisfy { (0...1).contains($0.lift) && $0.width <= 1.12 }, "a hop stays within the icon")
